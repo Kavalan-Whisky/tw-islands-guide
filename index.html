@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>離島全攻略 🏝️ 澎湖・金門・馬祖・綠島・蘭嶼・小琉球</title>
+<meta name="description" content="台灣離島全攻略：六島景點、美食、交通、行程產生器與打包清單。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:#fffbeb;color:#292524;line-height:1.6}
+header{background:linear-gradient(135deg,#164e63,#0891b2 50%,#f59e0b);color:#fff;padding:34px 18px 26px;text-align:center}
+header h1{margin:0;font-size:clamp(28px,6vw,44px)}header p{margin:8px auto;max-width:780px;opacity:.95}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.stat{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:8px 16px}.stat b{font-size:22px;display:block}
+main{max-width:1180px;margin:auto;padding:16px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.tabs button{flex:1;min-width:100px}
+button{background:#0891b2;color:#fff;border:0;border-radius:12px;padding:10px 16px;font-size:16px;cursor:pointer}
+button.ghost{background:#fff;color:#155e75;border:1px solid #67e8f9}button.active{background:#f59e0b;color:#451a03;font-weight:700}
+button.small{padding:5px 10px;font-size:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+select,input{width:100%;padding:11px;border:1px solid #d6d3d1;border-radius:12px;font-size:16px;background:#fff}
+#map{height:360px;border-radius:18px;border:1px solid #a5f3fc;background:#e7e5e4;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:16px 0}
+.card{background:#fff;border:1px solid #fde68a;border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(217,119,6,.08)}
+.card h3{margin:0 0 6px;font-size:19px}
+.badge{display:inline-block;background:#fef3c7;color:#92400e;border-radius:999px;padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+.badge.blue{background:#cffafe;color:#155e75}
+.meta{color:#78716c;font-size:14px}
+section.panel{background:#fff;border-radius:18px;padding:20px;margin:18px 0;border:1px solid #fde68a}
+.day{border:1px solid #fde68a;border-radius:14px;padding:14px;margin:10px 0;background:#fffbeb}
+.day li{margin:8px 0}
+label.check{display:block;padding:7px 0}label.check input{width:auto;margin-right:8px;transform:scale(1.2)}
+footer{background:#1c1917;color:#d6d3d1;padding:26px 18px;text-align:center;font-size:14px}
+@media(max-width:640px){#map{height:290px}}
+</style></head><body>
+<header><h1>🏝️ 離島全攻略</h1><p>澎湖、金門、馬祖、綠島、蘭嶼、小琉球——景點、美食、交通一次看，還能一鍵產生行程。座標為約略值，船班與票價以業者及官方公告為準。</p>
+<div class="stats"><div class="stat"><b>6</b>座離島</div><div class="stat"><b id="statAtt">–</b>個景點</div><div class="stat"><b id="statFood">–</b>道必吃</div></div></header>
+<main>
+<nav class="tabs" id="islandTabs" aria-label="離島選擇"></nav>
+<section class="panel" id="islandInfo"></section>
+<div class="controls">
+<label>景點類型<select id="typeFilter"><option>全部</option><option>自然</option><option>歷史</option><option>美食</option><option>活動</option></select></label>
+<label>跨島搜尋<input id="searchInput" type="search" placeholder="搜尋所有離島景點…"></label>
+</div>
+<div id="map" aria-label="離島地圖">地圖載入中…</div>
+<p id="resultCount" class="meta"></p>
+<div id="attList" class="grid"></div>
+<section class="panel"><h2>🍜 必吃美食</h2><div id="foodList" class="grid"></div></section>
+<section class="panel"><h2>🗓️ 行程產生器</h2>
+<p class="meta">選島嶼與天數，自動依推薦順序與類型安排每日行程；可移除、上下移動調整，並儲存到本機（localStorage）。預算為概估。</p>
+<div class="controls">
+<label>島嶼<select id="planIsland"></select></label>
+<label>天數<select id="planDays"><option value="1">1 天</option><option value="2">2 天</option><option value="3" selected>3 天</option><option value="4">4 天</option></select></label>
+<label>人數<input id="planPeople" type="number" min="1" max="20" value="2"></label>
+</div>
+<button id="genBtn">✨ 產生行程</button> <button id="saveBtn" class="ghost">💾 儲存行程</button> <span id="saveMsg" class="meta"></span>
+<p id="budgetText"></p><div id="planOut"></div></section>
+<section class="panel"><h2>🎒 打包清單</h2><p class="meta" id="packTitle"></p><div id="packList"></div></section>
+</main>
+<footer><p>⚠️ 免責聲明：船班、航班、票價與開放狀況以業者與官方公告為準，天候可能造成停航／停飛，請預留彈性；預算為概估，實際花費因季節與選擇而異。座標約略。地圖 © OpenStreetMap 貢獻者。非營利、僅供教育與資訊用途。</p></footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const ISLANDS=[{"id": "penghu", "name": "澎湖", "emoji": "🏝️", "lat": 23.57, "lng": 119.58, "zoom": 10, "overview": "玄武岩島嶼、跨海大橋與摩西分海的群島，夏季花火節與水上活動熱鬧，冬季東北季風強勁。", "bestSeason": "4–10月（避開冬季東北季風）", "suggestedDays": 3, "budget": [2500, 4500], "transport": ["✈️ 飛機：臺北松山、臺中、嘉義、臺南、高雄飛澎湖（馬公），約50–70分鐘", "⛴️ 船：嘉義布袋—馬公約90分鐘；高雄—馬公約4–5小時（班次依業者公告）", "🛵 島上：機車／汽車租借，跳島船班前往七美、望安、吉貝"], "packing": ["防曬乳與遮陽帽", "泳衣與浮潛面鏡", "防水袋", "機車駕照", "薄外套（船上與夜間）", "暈船藥"], "food": [{"name": "仙人掌冰", "desc": "澎湖仙人掌果實製成的紫紅色冰品"}, {"name": "花枝丸", "desc": "真材實料的花枝漿丸，炸或煮湯皆宜"}, {"name": "小管麵線", "desc": "新鮮小管配麵線的海味早餐"}, {"name": "土魠魚羹", "desc": "馬公市區經典小吃"}, {"name": "黑糖糕", "desc": "澎湖傳統糕點伴手禮"}, {"name": "海菜煎餅", "desc": "海菜入餅，鹹香酥脆"}]}, {"id": "kinmen", "name": "金門", "emoji": "🏯", "lat": 24.45, "lng": 118.33, "zoom": 11, "overview": "戰地史蹟、閩南聚落與高粱酒香交織的島嶼，坑道、洋樓與古厝保存完整，步調悠緩。", "bestSeason": "春秋（3–5月、9–11月）；冬季較冷、夏季炎熱", "suggestedDays": 3, "budget": [2200, 4000], "transport": ["✈️ 飛機：臺北松山、臺中、嘉義、臺南、高雄飛金門，約50–70分鐘", "⛴️ 小三通：金門水頭—廈門五通／泉州石井船班（依官方公告）", "🛵 島上：機車／汽車租借、台灣好行金門線；烈嶼（小金門）搭船或金門大橋"], "packing": ["舒適步行鞋（坑道與聚落）", "薄外套", "防曬用品", "相機", "機車駕照", "伴手禮提袋（貢糖、高粱酒）"], "food": [{"name": "金門貢糖", "desc": "花生酥糖，金門代表伴手禮"}, {"name": "廣東粥", "desc": "糜爛濃稠的金門式廣東粥配油條"}, {"name": "蚵嗲", "desc": "石蚵與蔬菜裹粉油炸"}, {"name": "金門牛肉麵", "desc": "在地黃牛肉料理"}, {"name": "閩式燒餅", "desc": "鹹甜兩種口味的傳統燒餅"}, {"name": "一條根雞湯", "desc": "金門一條根入菜的養生湯品"}]}, {"id": "matsu", "name": "馬祖", "emoji": "💙", "lat": 26.16, "lng": 119.95, "zoom": 11, "overview": "閩東石屋聚落、軍事坑道與藍眼淚聞名的列島，南竿、北竿、東引、莒光各有風情，跳島需預留天候彈性。", "bestSeason": "4–6月藍眼淚季；春秋氣候宜人，冬季海象較差", "suggestedDays": 4, "budget": [2800, 5000], "transport": ["✈️ 飛機：臺北松山飛南竿／北竿，約50分鐘（霧季易停飛）", "⛴️ 船：基隆—南竿夜航約8–10小時；島際船班往返北竿、莒光、東引", "🛵 島上：機車租借、計程車；坡道多，騎車請小心"], "packing": ["防風外套", "暈船藥", "手電筒（藍眼淚夜間）", "防滑鞋（坑道潮濕）", "雨具", "預留天候彈性的一套衣物"], "food": [{"name": "繼光餅（馬祖漢堡）", "desc": "貝果狀燒餅夾蛋與肉片"}, {"name": "老酒麵線", "desc": "馬祖老酒煮麵線加蛋"}, {"name": "淡菜", "desc": "馬祖海域養殖淡菜"}, {"name": "魚麵", "desc": "魚漿製成的麵條"}, {"name": "紅糟鰻魚", "desc": "紅糟醃製的傳統料理"}, {"name": "黃金餃", "desc": "地瓜餃子甜湯"}]}, {"id": "green", "name": "綠島", "emoji": "♨️", "lat": 22.66, "lng": 121.49, "zoom": 13, "overview": "海底溫泉、浮潛與人權歷史並存的火山島，環島公路一圈即可看遍奇岩與燈塔。", "bestSeason": "4–10月；冬季東北季風船班易停航", "suggestedDays": 2, "budget": [2300, 4200], "transport": ["⛴️ 船：臺東富岡漁港—綠島約50分鐘", "✈️ 飛機：臺東—綠島約15分鐘（小型飛機，班次有限）", "🛵 島上：機車環島為主，環島公路約19公里"], "packing": ["泳衣與浮潛裝備", "防曬乳（海洋友善）", "防水袋", "機車駕照", "暈船藥", "薄外套（夜間與溫泉後）"], "food": [{"name": "海草冰沙", "desc": "綠島海草製成的清涼冰品"}, {"name": "鬼頭刀料理", "desc": "在地漁獲，煎煮皆宜"}, {"name": "飛魚乾", "desc": "曬製飛魚乾伴手禮"}, {"name": "海燕窩飲品", "desc": "海藻製成的清涼飲品"}, {"name": "溫泉蛋", "desc": "朝日溫泉煮蛋體驗"}, {"name": "鹿肉乾", "desc": "綠島傳統伴手禮（依店家供應）"}]}, {"id": "orchid", "name": "蘭嶼", "emoji": "🛶", "lat": 22.05, "lng": 121.55, "zoom": 12, "overview": "達悟族文化、拼板舟與地下屋的島嶼，飛魚季禁忌與傳統規範請尊重，環島公路山海壯麗。", "bestSeason": "4–10月（飛魚季約2–6月）；颱風季留意船班", "suggestedDays": 3, "budget": [2500, 4500], "transport": ["⛴️ 船：臺東富岡—蘭嶼約2–2.5小時；屏東後壁湖—蘭嶼約2小時", "✈️ 飛機：臺東—蘭嶼約25分鐘（小型飛機）", "🛵 島上：機車環島；請尊重部落規範，勿擅闖地下屋與拼板舟"], "packing": ["防曬與遮陽帽", "泳衣與浮潛裝備", "防水袋", "暈船藥", "現金（島上提款有限）", "尊重文化的態度與禮貌詢問"], "food": [{"name": "飛魚料理", "desc": "飛魚季限定，達悟族傳統食材"}, {"name": "芋頭冰", "desc": "蘭嶼水芋製成的冰品"}, {"name": "飛魚卵炒飯", "desc": "飛魚卵入炒飯，鹹香十足"}, {"name": "涼拌海菜", "desc": "在地海菜涼拌"}, {"name": "地瓜餅", "desc": "傳統主食地瓜製成的點心"}, {"name": "洛神花茶", "desc": "酸甜清涼的在地飲品"}]}, {"id": "xiaoliuqiu", "name": "小琉球", "emoji": "🐢", "lat": 22.34, "lng": 120.37, "zoom": 14, "overview": "珊瑚礁島嶼，海龜浮潛、花瓶岩與潮間帶生態聞名，距離本島近、適合週末小旅行；請勿觸摸海龜。", "bestSeason": "全年皆宜，春秋最舒適；颱風季留意船班", "suggestedDays": 2, "budget": [2000, 3800], "transport": ["⛴️ 船：屏東東港—小琉球約25–30分鐘；鹽埔漁港亦有船班", "🛵 島上：機車／電動車環島，島小一日可環島", "🤿 活動：浮潛、獨木舟、SUP 與潮間帶導覽依業者安排"], "packing": ["泳衣與浮潛面鏡", "海洋友善防曬", "防水袋", "機車駕照", "拖鞋與防滑鞋（潮間帶）", "暈船藥（海象不佳時）"], "food": [{"name": "麻花捲", "desc": "小琉球代表伴手禮，多種口味"}, {"name": "海龜雞蛋糕", "desc": "海龜造型雞蛋糕"}, {"name": "飛魚卵香腸", "desc": "飛魚卵入香腸"}, {"name": "鬼頭刀炒飯", "desc": "在地漁獲炒飯"}, {"name": "桑椹冰", "desc": "酸甜桑椹冰品"}, {"name": "海鮮燒烤", "desc": "島上吃到飽燒烤（依店家）"}]}],ATTRACTIONS=[{"id": "a01", "island": "penghu", "name": "奎壁山摩西分海", "type": "自然", "lat": 23.61, "lng": 119.67, "highlights": "退潮時海底步道浮現連接赤嶼，務必查潮汐表並在漲潮前返回。", "area": "湖西"}, {"id": "a02", "island": "penghu", "name": "大菓葉玄武岩", "type": "自然", "lat": 23.595, "lng": 119.517, "highlights": "柱狀玄武岩與水池倒影，澎湖地質代表景觀。", "area": "西嶼"}, {"id": "a03", "island": "penghu", "name": "澎湖跨海大橋", "type": "自然", "lat": 23.655, "lng": 119.548, "highlights": "連接白沙與西嶼的大橋，橋頭地標拍照熱點。", "area": "白沙"}, {"id": "a04", "island": "penghu", "name": "二崁聚落", "type": "歷史", "lat": 23.606, "lng": 119.521, "highlights": "保存完整的閩南古厝聚落與二崁傳香、杏仁茶。", "area": "西嶼"}, {"id": "a05", "island": "penghu", "name": "篤行十村", "type": "歷史", "lat": 23.56, "lng": 119.56, "highlights": "全台最古老眷村，張雨生與潘安邦故居。", "area": "馬公"}, {"id": "a06", "island": "penghu", "name": "澎湖天后宮", "type": "歷史", "lat": 23.565, "lng": 119.564, "highlights": "全台歷史最悠久媽祖廟之一，馬公老街核心。", "area": "馬公"}, {"id": "a07", "island": "penghu", "name": "七美雙心石滬", "type": "自然", "lat": 23.202, "lng": 119.431, "highlights": "雙心形石滬為澎湖招牌，需搭船跳島前往七美。", "area": "七美"}, {"id": "a08", "island": "penghu", "name": "吉貝島水上活動", "type": "活動", "lat": 23.74, "lng": 119.6, "highlights": "沙尾與水上活動熱點，搭船前往吉貝。", "area": "白沙"}, {"id": "a09", "island": "penghu", "name": "隘門沙灘", "type": "活動", "lat": 23.55, "lng": 119.65, "highlights": "細白沙灘與水上活動，鄰近機場。", "area": "湖西"}, {"id": "a10", "island": "penghu", "name": "風櫃洞", "type": "自然", "lat": 23.53, "lng": 119.55, "highlights": "海蝕洞與風櫃聽濤，玄武岩海岸。", "area": "馬公"}, {"id": "a11", "island": "penghu", "name": "馬公老街小吃", "type": "美食", "lat": 23.565, "lng": 119.563, "highlights": "中央老街周邊小管麵線、仙人掌冰與伴手禮。", "area": "馬公"}, {"id": "a12", "island": "kinmen", "name": "翟山坑道", "type": "歷史", "lat": 24.41, "lng": 118.29, "highlights": "水道坑道與音樂會場地，戰地工程代表。", "area": "金城"}, {"id": "a13", "island": "kinmen", "name": "莒光樓", "type": "歷史", "lat": 24.43, "lng": 118.32, "highlights": "金門地標，眺望金城與廈門方向海景。", "area": "金城"}, {"id": "a14", "island": "kinmen", "name": "慈湖賞鳥", "type": "自然", "lat": 24.46, "lng": 118.29, "highlights": "濕地賞鳥與夕陽，冬季候鳥熱點。", "area": "金寧"}, {"id": "a15", "island": "kinmen", "name": "沙溪堡", "type": "自然", "lat": 24.47, "lng": 118.24, "highlights": "烈嶼（小金門）海岸據點與海景步道。", "area": "烈嶼"}, {"id": "a16", "island": "kinmen", "name": "水頭聚落", "type": "歷史", "lat": 24.41, "lng": 118.3, "highlights": "洋樓與古厝聚落，得月樓為代表。", "area": "金城"}, {"id": "a17", "island": "kinmen", "name": "山后民俗文化村", "type": "歷史", "lat": 24.51, "lng": 118.42, "highlights": "王氏宗祠與十八間古厝群。", "area": "金沙"}, {"id": "a18", "island": "kinmen", "name": "太武山", "type": "自然", "lat": 24.46, "lng": 118.41, "highlights": "金門最高峰，毋忘在莒勒石與海印寺。", "area": "金湖"}, {"id": "a19", "island": "kinmen", "name": "建功嶼", "type": "自然", "lat": 24.43, "lng": 118.31, "highlights": "退潮步道連接的小島，金門版摩西分海。", "area": "金城"}, {"id": "a20", "island": "kinmen", "name": "金城老街美食", "type": "美食", "lat": 24.43, "lng": 118.32, "highlights": "廣東粥、蚵嗲、燒餅與貢糖老店集中。", "area": "金城"}, {"id": "a21", "island": "kinmen", "name": "古寧頭戰史館", "type": "歷史", "lat": 24.48, "lng": 118.29, "highlights": "古寧頭戰役史料與紀念園區。", "area": "金寧"}, {"id": "a22", "island": "kinmen", "name": "金門酒廠參觀", "type": "活動", "lat": 24.45, "lng": 118.4, "highlights": "高粱酒製程與品酒參觀（依酒廠開放規定，未成年請勿飲酒）。", "area": "金湖"}, {"id": "a23", "island": "kinmen", "name": "中山紀念林", "type": "自然", "lat": 24.45, "lng": 118.35, "highlights": "金門國家公園森林步道與乳山故壘。", "area": "金寧"}, {"id": "a24", "island": "matsu", "name": "藍眼淚夜遊", "type": "活動", "lat": 26.16, "lng": 119.95, "highlights": "4–6月夜間海面藍色螢光，依海況與月光而定、非保證可見。", "area": "南竿"}, {"id": "a25", "island": "matsu", "name": "北海坑道（南竿）", "type": "歷史", "lat": 26.15, "lng": 119.93, "highlights": "鬼斧神工的水道坑道，可搭搖櫓船（依開放公告）。", "area": "南竿"}, {"id": "a26", "island": "matsu", "name": "八八坑道", "type": "歷史", "lat": 26.16, "lng": 119.94, "highlights": "昔日戰車坑道，現為馬祖酒廠儲酒坑道。", "area": "南竿"}, {"id": "a27", "island": "matsu", "name": "芹壁聚落", "type": "歷史", "lat": 26.224, "lng": 119.976, "highlights": "北竿閩東石屋聚落，面海階梯式建築。", "area": "北竿"}, {"id": "a28", "island": "matsu", "name": "大坵島梅花鹿", "type": "自然", "lat": 26.254, "lng": 120.022, "highlights": "搭船前往大坵，野生梅花鹿與草原海景。", "area": "北竿"}, {"id": "a29", "island": "matsu", "name": "東引燈塔", "type": "自然", "lat": 26.37, "lng": 120.48, "highlights": "國之北疆東引島燈塔與海岸地質。", "area": "東引"}, {"id": "a30", "island": "matsu", "name": "東莒燈塔", "type": "歷史", "lat": 25.96, "lng": 119.98, "highlights": "花崗岩燈塔，莒光島嶼風情。", "area": "莒光"}, {"id": "a31", "island": "matsu", "name": "馬祖酒廠參觀", "type": "活動", "lat": 26.16, "lng": 119.94, "highlights": "老酒與高粱酒製程參觀（依開放時間）。", "area": "南竿"}, {"id": "a32", "island": "matsu", "name": "津沙聚落", "type": "歷史", "lat": 26.14, "lng": 119.92, "highlights": "南竿閩東聚落與沙灘，傍晚光影迷人。", "area": "南竿"}, {"id": "a33", "island": "matsu", "name": "馬港美食", "type": "美食", "lat": 26.16, "lng": 119.93, "highlights": "繼光餅、老酒麵線與淡菜集中地。", "area": "南竿"}, {"id": "a34", "island": "matsu", "name": "螺山自然步道", "type": "自然", "lat": 26.16, "lng": 119.92, "highlights": "南竿海岸步道，眺望海蝕地形與夕陽。", "area": "南竿"}, {"id": "a35", "island": "green", "name": "朝日溫泉", "type": "活動", "lat": 22.662, "lng": 121.503, "highlights": "海底溫泉露天池看日出，世界少見。", "area": "東岸"}, {"id": "a36", "island": "green", "name": "哈巴狗與睡美人岩", "type": "自然", "lat": 22.654, "lng": 121.505, "highlights": "綠島招牌奇岩，環島公路東岸。", "area": "東岸"}, {"id": "a37", "island": "green", "name": "綠島燈塔", "type": "自然", "lat": 22.68, "lng": 121.47, "highlights": "白色燈塔與草原，島嶼西北角地標。", "area": "北岸"}, {"id": "a38", "island": "green", "name": "人權文化園區", "type": "歷史", "lat": 22.67, "lng": 121.47, "highlights": "綠洲山莊與白色恐怖歷史園區，莊嚴參訪。", "area": "北岸"}, {"id": "a39", "island": "green", "name": "大白沙浮潛", "type": "活動", "lat": 22.64, "lng": 121.48, "highlights": "珊瑚礁浮潛熱點，請使用海洋友善防曬。", "area": "南岸"}, {"id": "a40", "island": "green", "name": "石朗浮潛區", "type": "活動", "lat": 22.67, "lng": 121.48, "highlights": "石朗保護區浮潛與海底郵筒。", "area": "北岸"}, {"id": "a41", "island": "green", "name": "牛頭山", "type": "自然", "lat": 22.67, "lng": 121.51, "highlights": "草原山丘眺望太平洋與日出。", "area": "東岸"}, {"id": "a42", "island": "green", "name": "柚子湖", "type": "自然", "lat": 22.66, "lng": 121.51, "highlights": "海蝕地形與礁岩海岸。", "area": "東岸"}, {"id": "a43", "island": "green", "name": "南寮老街美食", "type": "美食", "lat": 22.66, "lng": 121.47, "highlights": "海草冰、飛魚料理與伴手禮集中。", "area": "南寮"}, {"id": "a44", "island": "green", "name": "梅花鹿生態園區", "type": "活動", "lat": 22.65, "lng": 121.49, "highlights": "梅花鹿近距離觀察（依園區規定）。", "area": "南岸"}, {"id": "a45", "island": "orchid", "name": "雙獅岩", "type": "自然", "lat": 22.08, "lng": 121.57, "highlights": "東清灣奇岩，蘭嶼東岸地標。", "area": "東清"}, {"id": "a46", "island": "orchid", "name": "情人洞", "type": "自然", "lat": 22.03, "lng": 121.58, "highlights": "海蝕洞與礁岩海岸，東南岸。", "area": "東清"}, {"id": "a47", "island": "orchid", "name": "東清灣日出", "type": "自然", "lat": 22.06, "lng": 121.57, "highlights": "拼板舟與日出同框的經典畫面。", "area": "東清"}, {"id": "a48", "island": "orchid", "name": "青青草原", "type": "自然", "lat": 22.01, "lng": 121.55, "highlights": "南端草原眺望太平洋與夕陽。", "area": "南岸"}, {"id": "a49", "island": "orchid", "name": "蘭嶼燈塔", "type": "自然", "lat": 22.08, "lng": 121.5, "highlights": "台灣海拔最高燈塔，西北角。", "area": "椰油"}, {"id": "a50", "island": "orchid", "name": "野銀地下屋", "type": "歷史", "lat": 22.04, "lng": 121.57, "highlights": "達悟族傳統地下屋導覽，請跟隨在地導覽、勿擅闖。", "area": "野銀"}, {"id": "a51", "island": "orchid", "name": "拼板舟體驗", "type": "活動", "lat": 22.06, "lng": 121.57, "highlights": "達悟族拼板舟文化體驗（依部落安排，飛魚季規範請尊重）。", "area": "東清"}, {"id": "a52", "island": "orchid", "name": "浮潛與潛水", "type": "活動", "lat": 22.06, "lng": 121.51, "highlights": "清澈海域浮潛潛水，請勿觸摸珊瑚與海龜。", "area": "椰油"}, {"id": "a53", "island": "orchid", "name": "紅頭岩與饅頭岩", "type": "自然", "lat": 22.05, "lng": 121.51, "highlights": "開元港周邊奇岩海岸。", "area": "紅頭"}, {"id": "a54", "island": "orchid", "name": "東清夜市美食", "type": "美食", "lat": 22.06, "lng": 121.57, "highlights": "飛魚料理、芋頭冰與夜市小吃。", "area": "東清"}, {"id": "a55", "island": "orchid", "name": "蘭嶼氣象站", "type": "自然", "lat": 22.04, "lng": 121.56, "highlights": "制高點眺望全島與太平洋。", "area": "紅頭"}, {"id": "a56", "island": "xiaoliuqiu", "name": "花瓶岩", "type": "自然", "lat": 22.353, "lng": 120.369, "highlights": "小琉球地標珊瑚礁岩，浮潛熱點。", "area": "北岸"}, {"id": "a57", "island": "xiaoliuqiu", "name": "美人洞", "type": "自然", "lat": 22.34, "lng": 120.36, "highlights": "珊瑚礁洞穴與海岸步道。", "area": "西岸"}, {"id": "a58", "island": "xiaoliuqiu", "name": "烏鬼洞", "type": "歷史", "lat": 22.33, "lng": 120.36, "highlights": "珊瑚礁洞穴與歷史傳說。", "area": "南岸"}, {"id": "a59", "island": "xiaoliuqiu", "name": "山豬溝", "type": "自然", "lat": 22.34, "lng": 120.35, "highlights": "峽谷步道與一線天礁岩。", "area": "西岸"}, {"id": "a60", "island": "xiaoliuqiu", "name": "蛤板灣沙灘", "type": "活動", "lat": 22.35, "lng": 120.36, "highlights": "貝殼沙灘與夕陽，威尼斯海灘。", "area": "西岸"}, {"id": "a61", "island": "xiaoliuqiu", "name": "浮潛看海龜", "type": "活動", "lat": 22.35, "lng": 120.37, "highlights": "與海龜共游，請保持距離、切勿觸摸或追逐。", "area": "北岸"}, {"id": "a62", "island": "xiaoliuqiu", "name": "厚石裙礁", "type": "自然", "lat": 22.32, "lng": 120.38, "highlights": "裙礁海岸與觀海亭。", "area": "南岸"}, {"id": "a63", "island": "xiaoliuqiu", "name": "琉球嶼燈塔", "type": "歷史", "lat": 22.34, "lng": 120.36, "highlights": "白色燈塔，島嶼制高點之一。", "area": "西岸"}, {"id": "a64", "island": "xiaoliuqiu", "name": "三隆宮", "type": "歷史", "lat": 22.34, "lng": 120.37, "highlights": "小琉球信仰中心，迎王平安祭典聞名。", "area": "市區"}, {"id": "a65", "island": "xiaoliuqiu", "name": "中澳沙灘", "type": "活動", "lat": 22.35, "lng": 120.37, "highlights": "鄰近港口的沙灘，戲水與夕陽。", "area": "北岸"}, {"id": "a66", "island": "xiaoliuqiu", "name": "琉球老街美食", "type": "美食", "lat": 22.34, "lng": 120.37, "highlights": "麻花捲、海龜雞蛋糕與海鮮集中。", "area": "市區"}];
+const PLAN_KEY="tw-islands-plan",PACK_KEY="tw-islands-packing";
+const state={island:"penghu",type:"全部",q:"",plan:null};
+let map=null,markerLayer=null;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function islandById(id){return ISLANDS.find(i=>i.id===id);}
+function attById(id){return ATTRACTIONS.find(a=>a.id===id);}
+function filterAttractions(c){
+  c=c||state;const q=(c.q||"").trim().toLowerCase();
+  return ATTRACTIONS.filter(a=>(q?true:a.island===c.island)
+    &&(!c.type||c.type==="全部"||a.type===c.type)
+    &&(!q||(a.name+a.type+a.area+a.highlights+islandById(a.island).name).toLowerCase().includes(q)));
+}
+function estimateBudget(islandId,days,people){
+  const isl=islandById(islandId);if(!isl)return null;
+  days=Math.max(1,Math.min(4,days|0||1));people=Math.max(1,people|0||1);
+  return[isl.budget[0]*days*people,isl.budget[1]*days*people];
+}
+function generateItinerary(islandId,days){
+  days=Math.max(1,Math.min(4,days|0||1));
+  const pool=ATTRACTIONS.filter(a=>a.island===islandId);
+  const cap=days===1?5:days===2?4:3;
+  const picked=pool.slice(0,Math.min(pool.length,cap*days));
+  const order={"自然":0,"歷史":1,"活動":2,"美食":3};
+  const plan=[];
+  for(let d=0;d<days;d++){
+    plan.push(picked.slice(d*cap,(d+1)*cap).sort((x,y)=>order[x.type]-order[y.type]).map(a=>a.id));
+  }
+  return{island:islandId,days,plan};
+}
+function saveItinerary(){
+  if(!state.plan)return false;
+  try{localStorage.setItem(PLAN_KEY,JSON.stringify(state.plan));}catch(e){return false;}
+  const m=document.getElementById("saveMsg");if(m)m.textContent="✅ 已儲存行程（本機）";
+  return true;
+}
+function loadItinerary(){
+  try{const p=JSON.parse(localStorage.getItem(PLAN_KEY)||"null");
+    if(p&&islandById(p.island)&&Array.isArray(p.plan))return p;}catch(e){}
+  return null;
+}
+function removeFromPlan(day,idx){
+  if(!state.plan||!state.plan.plan[day]||idx<0||idx>=state.plan.plan[day].length)return false;
+  state.plan.plan[day].splice(idx,1);saveItinerary();renderPlan();return true;
+}
+function moveInPlan(day,idx,dir){
+  if(!state.plan||!state.plan.plan[day])return false;
+  const arr=state.plan.plan[day],j=idx+dir;
+  if(idx<0||idx>=arr.length||j<0||j>=arr.length)return false;
+  [arr[idx],arr[j]]=[arr[j],arr[idx]];saveItinerary();renderPlan();return true;
+}
+function loadPacking(){try{return JSON.parse(localStorage.getItem(PACK_KEY)||"{}");}catch(e){return{};}}
+function togglePacking(islandId,item){
+  const all=loadPacking();const set=new Set(all[islandId]||[]);
+  if(set.has(item))set.delete(item);else set.add(item);
+  all[islandId]=[...set];
+  try{localStorage.setItem(PACK_KEY,JSON.stringify(all));}catch(e){}
+  return set.has(item);
+}
+function renderTabs(){
+  document.getElementById("islandTabs").innerHTML=ISLANDS.map(i=>
+    '<button data-island="'+i.id+'" class="'+(state.island===i.id?"active":"ghost")+'">'+i.emoji+" "+esc(i.name)+"</button>").join("");
+  document.querySelectorAll("[data-island]").forEach(b=>b.addEventListener("click",()=>selectIsland(b.getAttribute("data-island"))));
+}
+function renderIsland(){
+  const isl=islandById(state.island);
+  document.getElementById("islandInfo").innerHTML="<h2>"+isl.emoji+" "+esc(isl.name)+"</h2><p>"+esc(isl.overview)+"</p>"
+    +"<p>🌤️ <b>最佳季節：</b>"+esc(isl.bestSeason)+"<br>🗓️ <b>建議天數：</b>"+isl.suggestedDays+" 天<br>"
+    +"💰 <b>預算概估：</b>每人每日約 NT$"+isl.budget[0].toLocaleString()+"–"+isl.budget[1].toLocaleString()+"（概估，含交通住宿餐飲活動，依季節而異）</p>"
+    +"<h3>🚢 交通方式</h3><ul>"+isl.transport.map(t=>"<li>"+esc(t)+"</li>").join("")+"</ul>"
+    +"<p class='meta'>船班／航班／票價以業者與官方公告為準。</p>";
+  document.getElementById("foodList").innerHTML=isl.food.map(f=>
+    '<article class="card" data-food><h3>🍜 '+esc(f.name)+'</h3><p>'+esc(f.desc)+"</p></article>").join("");
+  const packed=new Set(loadPacking()[isl.id]||[]);
+  document.getElementById("packTitle").textContent=isl.name+"打包清單（勾選會存在本機）";
+  document.getElementById("packList").innerHTML=isl.packing.map(item=>
+    '<label class="check"><input type="checkbox" data-pack="'+esc(item)+'"'+(packed.has(item)?" checked":"")+">"+esc(item)+"</label>").join("");
+  document.querySelectorAll("[data-pack]").forEach(cb=>cb.addEventListener("change",()=>togglePacking(isl.id,cb.getAttribute("data-pack"))));
+}
+function renderAttractions(){
+  const list=filterAttractions();
+  document.getElementById("resultCount").textContent=(state.q?"跨島搜尋":"")+ "共 "+list.length+" 個景點（座標約略）";
+  document.getElementById("attList").innerHTML=list.length?list.map(a=>
+    '<article class="card" data-att="'+a.id+'"><h3>'+esc(a.name)+'</h3>'
+    +'<span class="badge">'+esc(a.type)+'</span><span class="badge blue">'+esc(islandById(a.island).name)+"・"+esc(a.area)+"</span>"
+    +"<p>"+esc(a.highlights)+"</p><p class='meta'>📍 約 "+a.lat+", "+a.lng+"</p></article>").join("")
+    :"<p>找不到符合條件的景點，請調整篩選或搜尋。</p>";
+  syncMarkers(list);
+}
+function renderPlan(){
+  const out=document.getElementById("planOut"),bt=document.getElementById("budgetText");
+  if(!state.plan){out.innerHTML="<p class='meta'>尚未產生行程，選好島嶼與天數後按「產生行程」。</p>";bt.textContent="";return;}
+  const isl=islandById(state.plan.island);
+  const people=Math.max(1,parseInt(document.getElementById("planPeople").value,10)||1);
+  const b=estimateBudget(state.plan.island,state.plan.days,people);
+  bt.innerHTML="💰 <b>"+esc(isl.name)+" "+state.plan.days+" 天 × "+people+" 人預算概估：</b>約 NT$"+b[0].toLocaleString()+"–"+b[1].toLocaleString()+"（概估，實際依季節、交通與住宿而異）";
+  out.innerHTML=state.plan.plan.map((dayIds,d)=>
+    '<div class="day" data-day="'+d+'"><h3>第 '+(d+1)+" 天</h3>"
+    +(dayIds.length?"<ol>"+dayIds.map((id,idx)=>{const a=attById(id);return a?
+      "<li><b>"+esc(a.name)+"</b> <span class='badge'>"+esc(a.type)+"</span> <span class='meta'>"+esc(a.area)+"</span> "
+      +'<button class="small ghost" data-up="'+d+":"+idx+'">↑</button> '
+      +'<button class="small ghost" data-down="'+d+":"+idx+'">↓</button> '
+      +'<button class="small ghost" data-remove="'+d+":"+idx+'">移除</button></li>':"";}).join("")+"</ol>"
+      :"<p class='meta'>（本日無景點，可自由活動）</p>")+"</div>").join("");
+  const parse=v=>v.split(":").map(Number);
+  out.querySelectorAll("[data-remove]").forEach(b=>b.addEventListener("click",()=>{const[d,i]=parse(b.getAttribute("data-remove"));removeFromPlan(d,i);}));
+  out.querySelectorAll("[data-up]").forEach(b=>b.addEventListener("click",()=>{const[d,i]=parse(b.getAttribute("data-up"));moveInPlan(d,i,-1);}));
+  out.querySelectorAll("[data-down]").forEach(b=>b.addEventListener("click",()=>{const[d,i]=parse(b.getAttribute("data-down"));moveInPlan(d,i,1);}));
+}
+function syncMarkers(list){
+  if(!map||!markerLayer)return;markerLayer.clearLayers();
+  list.forEach(a=>{const m=L.marker([a.lat,a.lng]).addTo(markerLayer);
+    m.bindPopup("<b>"+esc(a.name)+"</b><br>"+esc(islandById(a.island).name)+"・"+esc(a.type));});
+  if(!state.q){const isl=islandById(state.island);map.setView([isl.lat,isl.lng],isl.zoom);}
+}
+function selectIsland(id){
+  if(!islandById(id))return null;state.island=id;
+  document.getElementById("planIsland").value=id;
+  renderTabs();renderIsland();renderAttractions();
+  return islandById(id);
+}
+function initMap(){
+  const el=document.getElementById("map");
+  if(typeof L==="undefined"){el.textContent="🗺️ 地圖載入失敗（Leaflet CDN 無法連線），仍可使用下方景點清單與行程產生器。";return;}
+  try{el.textContent="";const isl=islandById(state.island);
+    map=L.map("map").setView([isl.lat,isl.lng],isl.zoom);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap 貢獻者",maxZoom:18}).addTo(map);
+    markerLayer=L.layerGroup().addTo(map);syncMarkers(filterAttractions());
+  }catch(e){el.textContent="🗺️ 地圖載入失敗，仍可使用下方景點清單與行程產生器。";}
+}
+function init(){
+  document.getElementById("statAtt").textContent=ATTRACTIONS.length;
+  document.getElementById("statFood").textContent=ISLANDS.reduce((n,i)=>n+i.food.length,0);
+  const planSel=document.getElementById("planIsland");
+  ISLANDS.forEach(i=>{const o=document.createElement("option");o.value=i.id;o.textContent=i.emoji+" "+i.name;planSel.appendChild(o);});
+  document.getElementById("typeFilter").addEventListener("change",e=>{state.type=e.target.value;renderAttractions();});
+  document.getElementById("searchInput").addEventListener("input",e=>{state.q=e.target.value;renderAttractions();});
+  document.getElementById("genBtn").addEventListener("click",()=>{
+    state.plan=generateItinerary(planSel.value,parseInt(document.getElementById("planDays").value,10));
+    saveItinerary();renderPlan();
+  });
+  document.getElementById("saveBtn").addEventListener("click",()=>{if(!saveItinerary())document.getElementById("saveMsg").textContent="請先產生行程";});
+  document.getElementById("planPeople").addEventListener("input",renderPlan);
+  state.plan=loadItinerary();
+  if(state.plan){planSel.value=state.plan.island;document.getElementById("planDays").value=String(state.plan.days);}
+  renderTabs();renderIsland();initMap();renderAttractions();renderPlan();
+}
+window.__app={islands:ISLANDS,attractions:ATTRACTIONS,state,filterAttractions,selectIsland,
+  generateItinerary,estimateBudget,removeFromPlan,moveInPlan,saveItinerary,loadItinerary,togglePacking,loadPacking,renderPlan};
+init();
+</script></body></html>
